@@ -5,20 +5,20 @@ import random
 import numpy as np
 from PIL import ImageDraw
 
-from common import (C, SS, Scene, bokeh, catenary, gblur, ice_web, polyline, smoothstep, snow, spider)
+from common import (mask_eyes, C, SS, Scene, bokeh, catenary, gblur, ice_web, polyline, smoothstep, snow, spider)
 
-SKY_TOP = C(3, 7, 20)
-SKY_MID = C(9, 20, 46)
-SKY_LOW = C(26, 44, 82)
+SKY_TOP = C(5, 9, 26)
+SKY_MID = C(9, 17, 44)
+SKY_LOW = C(20, 44, 112)
 GOLD = (255, 196, 110)
 
 
 def sky(sc, horizon=0.75):
-    sc.vgrad([(0, SKY_TOP), (horizon * 0.6, SKY_MID), (horizon, SKY_LOW), (1, C(30, 40, 70))])
+    sc.vgrad([(0, SKY_TOP), (horizon * 0.6, SKY_MID), (horizon, SKY_LOW), (1, C(16, 30, 72))])
     # leggera variazione: nuvole altissime appena percettibili (solo fuori dalle zone testo)
     n = sc.lowfreq_noise(3, seed=11)
     m = smoothstep(0.2, 1.0, sc.Y) * 0.035
-    sc.img += (n * m)[..., None] * C(60, 80, 130)
+    sc.img += (n * m)[..., None] * C(36, 80, 180)
 
 
 def stars(sc, n=160, seed=5):
@@ -43,7 +43,7 @@ def moon(sc, cx, cy, r):
     dy = sc.Y * sc.H - cy * sc.H
     d = np.sqrt(dx * dx + dy * dy)
     # alone
-    for rad, g, col in ((R * 1.15, 0.30, C(255, 225, 170)), (R * 2.2, 0.10, C(240, 215, 170)), (R * 5, 0.05, C(120, 150, 210))):
+    for rad, g, col in ((R * 1.15, 0.30, C(225, 235, 255)), (R * 2.2, 0.10, C(170, 200, 255)), (R * 5, 0.06, C(36, 104, 222))):
         sc.img += (np.exp(-(d / rad) ** 2) * g)[..., None] * col
     disk = smoothstep(R + SS * 0.8, R - SS * 0.8, d)
     nr = np.clip(d / R, 0, 1)
@@ -53,7 +53,7 @@ def moon(sc, cx, cy, r):
     n3 = sc.lowfreq_noise(sc.unit / R * 14, seed=9, octaves=2)
     maria = smoothstep(0.0, 1.4, n1) * 0.30 + n2 * 0.05 + smoothstep(1.6, 2.6, n3) * 0.08
     tex = np.clip(limb - maria, 0, 1.2)
-    col = C(255, 236, 196)
+    col = C(236, 241, 252)
     sc.img = sc.img * (1 - disk[..., None]) + (tex * disk)[..., None] * col * 1.02 + sc.img * 0 * disk[..., None]
 
 
@@ -98,11 +98,11 @@ def city_layer(sc, tops, seed, body, win_density, win_px, haze_col, haze, snow_a
                     if row_on and not rows_off and rng.random() < bdens:
                         warm = rng.random()
                         if warm < 0.78:
-                            col = (255, int(rng.uniform(170, 215)), int(rng.uniform(90, 140)))
+                            col = (int(rng.uniform(225, 245)), int(rng.uniform(232, 245)), 255)
                         elif warm < 0.93:
-                            col = (225, 230, 245)
+                            col = (120, 170, 255)
                         else:
-                            col = (150, 190, 255)
+                            col = (240, 60, 70)
                         al = int(rng.uniform(140, 255) * win_bright)
                         dw.rectangle((xx, yy, xx + cw, yy + ch), fill=col + (min(255, al),))
                     xx += gx
@@ -148,7 +148,7 @@ def city_layer(sc, tops, seed, body, win_density, win_px, haze_col, haze, snow_a
     rd = ImageDraw.Draw(R)
     for (ax, ay) in reds:
         r = 1.6 * SS
-        rd.ellipse((ax - r, ay - r, ax + r, ay + r), fill=(255, 50, 40, 255))
+        rd.ellipse((ax - r, ay - r, ax + r, ay + r), fill=(240, 40, 52, 255))
     sc.glow(R, halos=((3, 1.0), (10, 0.6)))
     # foschia davanti a questo livello (prospettiva aerea)
     if haze > 0:
@@ -160,7 +160,7 @@ def city_layer(sc, tops, seed, body, win_density, win_px, haze_col, haze, snow_a
     return roofs
 
 
-def smoke(sc, pts, seed=4, col=(130, 140, 170)):
+def smoke(sc, pts, seed=4, col=(110, 130, 185)):
     rng = random.Random(seed)
     L = sc.layer()
     d = ImageDraw.Draw(L)
@@ -187,13 +187,13 @@ def xmas_tree(sc, x, y, h, seed=9):
         w = h * (0.48 - 0.07 * i)
         yb = y - h * 0.08 - h * 0.17 * i
         yt = yb - h * 0.34
-        d.polygon([(x - w, yb), (x + w, yb), (x + w * 0.1, yt), (x - w * 0.1, yt)], fill=(22, 84, 50, 255))
+        d.polygon([(x - w, yb), (x + w, yb), (x + w * 0.1, yt), (x - w * 0.1, yt)], fill=(20, 56, 150, 255))
         d.polygon([(x - w, yb), (x - w * 0.6, yb - h * 0.04), (x + w * 0.5, yb - h * 0.03), (x + w, yb)], fill=(220, 232, 245, 150))
-    d.rectangle((x - h * 0.05, y - h * 0.1, x + h * 0.05, y), fill=(40, 25, 18, 255))
+    d.rectangle((x - h * 0.05, y - h * 0.1, x + h * 0.05, y), fill=(10, 16, 40, 255))
     sc.over(L)
     Lt = sc.layer()
     dl = ImageDraw.Draw(Lt)
-    cols = [(255, 205, 110), (255, 80, 70), (120, 220, 140), (255, 235, 190), (110, 170, 255)]
+    cols = [(255, 255, 255), (240, 45, 55), (90, 150, 255), (235, 242, 255), (222, 34, 44)]
     for i in range(int(h / SS * 1.6)):
         t = rng.random()
         yy = y - h * 0.1 - t * h * 0.82
@@ -211,7 +211,7 @@ def xmas_tree(sc, x, y, h, seed=9):
         a = -math.pi / 2 + k * math.pi / 5
         rr = r if k % 2 == 0 else r * 0.45
         pts.append((x + math.cos(a) * rr, sy + math.sin(a) * rr))
-    sd.polygon(pts, fill=(255, 214, 120, 255))
+    sd.polygon(pts, fill=(245, 248, 255, 255))
     sc.glow(S, halos=((3, 1.0), (10, 0.7), (30, 0.35)))
 
 
@@ -224,7 +224,7 @@ def string_lights(sc, p0, p1, sag, n=14, seed=3):
     sc.over(L)
     B = sc.layer()
     bd = ImageDraw.Draw(B)
-    cols = [(255, 200, 100), (255, 70, 60), (110, 230, 140), (255, 240, 200), (120, 170, 255)]
+    cols = [(255, 255, 255), (240, 45, 55), (90, 150, 255), (240, 45, 55), (235, 242, 255)]
     for i in range(1, n):
         x, y = pts[int(i / n * 60)]
         r = 1.6 * SS
@@ -278,9 +278,9 @@ def render(size):
     stars(sc)
     moon(sc, *moonp)
     # livelli di città: dal più lontano (chiaro, nebbioso) al più vicino (scuro)
-    bodies = [C(30, 44, 78), C(20, 30, 58), C(11, 17, 36), C(5, 8, 18)]
+    bodies = [C(26, 52, 125), C(17, 37, 96), C(10, 21, 58), C(5, 10, 28)]
     hazes = [0.28, 0.22, 0.16, 0.06]
-    haze_col = C(40, 58, 98)
+    haze_col = C(28, 60, 145)
     coll = {}
     roofs_by_layer = []
     for i, (tops, mn, mx, dens, win) in enumerate(layers):
@@ -292,7 +292,7 @@ def render(size):
         if i == 1:
             # foschia luminosa tra i piani
             band = np.exp(-((sc.Y - (horizon + 0.04)) / 0.08) ** 2) * 0.18
-            sc.img += band[..., None] * C(70, 90, 140)
+            sc.img += band[..., None] * C(50, 95, 200)
     smoke(sc, coll.get("smoke", []))
     # albero di Natale sul tetto del livello vicino più vicino alla x desiderata
     near = roofs_by_layer[3]
@@ -309,17 +309,22 @@ def render(size):
         y0 = max(a[3], b[3]) + sc.u(0.03)
         string_lights(sc, (a[0] + (a[1] - a[0]) * 0.7, y0), (b[0] + (b[1] - b[0]) * 0.4, y0 + sc.u(0.01)), sc.u(0.035))
     # bagliore caldo delle strade
-    sc.img += (smoothstep(0.82, 1.05, sc.Y) * 0.10)[..., None] * C(255, 170, 90)
+    sc.img += (smoothstep(0.82, 1.05, sc.Y) * 0.08)[..., None] * C(222, 34, 44)
     # nebbia bassa davanti
     f = smoothstep(0.88, 1.0, sc.Y) * 0.25
-    sc.img = sc.img * (1 - f[..., None]) + C(30, 42, 75) * f[..., None]
+    sc.img = sc.img * (1 - f[..., None]) + C(16, 30, 72) * f[..., None]
     ice_web(sc, web[0], web[1], web[2], web[3], web[4], spokes=7, rings=7, seed=12, crystals=0.22, drops=0.3,
             line=(220, 238, 255), glow=(80, 150, 255), gain=0.9)
-    spider(sc, spid[0], spid[1], spid[2], accessory="santa", rim=(255, 214, 150), body=(10, 12, 22),
-           thread_to=0.0, thread_col=(230, 220, 200), rim_gain=1.2)
+    spider(sc, spid[0], spid[1], spid[2], accessory="santa", rim=(225, 235, 255), body=(8, 12, 30),
+           thread_to=0.0, thread_col=(240, 244, 255), rim_gain=1.2)
     snow(sc, 1.0, seed=21)
     sc.vignette(0.3)
     sc.protect(darken=0.88, mix=0.6, feather=0.1, blur=18, lmax=0.14)
+    # occhi della maschera che spiano dal buio, tra i palazzi in basso
+    ex, ey, es = {"small": (0.15, 0.87, 0.055), "medium": (0.2, 0.89, 0.04), "large": (0.15, 0.9, 0.05)}[size]
+    d2 = ((sc.X - ex) * sc.W) ** 2 + ((sc.Y - ey) * sc.H * 1.6) ** 2
+    sc.img *= (1 - 0.8 * np.exp(-d2 / (sc.u(es) * 2.6) ** 2))[..., None]
+    mask_eyes(sc, ex, ey, es, rim=(170, 200, 255), glow=(150, 190, 255))
     return sc
 
 

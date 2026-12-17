@@ -410,17 +410,28 @@ def catmull(points, n=12):
     return out
 
 
+# Sagoma "a stemma" (immagini di riferimento): coordinate in unità di R, origine al centro del torace.
+# Zampe del lato destro: punti dall'attacco alla punta, con gomiti angolati e punte che si richiudono.
+EMBLEM_LEGS = [
+    [(0.18, -0.36), (0.95, -0.95), (1.32, -2.05), (1.12, -2.85)],   # alta, verso l'alto
+    [(0.3, -0.16), (1.45, -0.62), (2.2, -1.32), (2.45, -1.78)],     # seconda, in alto di lato
+    [(0.3, 0.16), (1.45, 0.6), (2.25, 1.3), (2.6, 1.95)],           # terza, in basso di lato
+    [(0.18, 0.36), (0.98, 1.0), (1.42, 2.35), (1.08, 3.5)],        # bassa, verso il basso
+]
+EMBLEM_W = [0.36, 0.28, 0.17, 0.035]   # spessore ai punti della zampa
+
+
 def spider(sc, cx, cy, size, accessory=None, rim=(210, 228, 255), body=(16, 17, 24), thread_to=0.0,
            thread_col=(220, 236, 255), light=(-0.6, -0.8), sway=0.0, hat_col=None, rim_gain=1.0, pose=0):
-    """Ragno stilizzato senza occhi, appeso a un filo. cx,cy relativi (centro cefalotorace), size in unità."""
-    R = sc.u(size)
+    """Ragno a stemma, senza occhi, appeso a un filo. cx,cy relativi (centro del torace), size = R in unità."""
+    R = sc.u(size) * 0.62
     X, Y = sc.P(cx, cy)
-    rw = max(1.1 * SS, R * 0.035)          # spessore bordino
+    rw = max(1.1 * SS, R * 0.05)
+    head = (X, Y - R * 0.66, R * 0.3, R * 0.32)
     if thread_to is not None:
         T = sc.layer()
         td = ImageDraw.Draw(T)
-        ty = thread_to * sc.H
-        polyline(td, [(X + sway * R, ty), (X, Y - R * 0.6)], thread_col + (215,), max(1, SS * 0.9))
+        polyline(td, [(X + sway * R, thread_to * sc.H), (X, head[1] - head[3])], thread_col + (215,), max(1, SS * 0.9))
         sc.img += gblur(sc._prem(T, 0)[1], 3 * SS) * C(*thread_col) * 0.25
         sc.over(T)
     S = sc.layer()
@@ -428,63 +439,57 @@ def spider(sc, cx, cy, size, accessory=None, rim=(210, 228, 255), body=(16, 17, 
     sd, ed = ImageDraw.Draw(S), ImageDraw.Draw(E)
     bodyc = body + (255,)
     rimc = rim + (235,)
-    rng = random.Random(int(cx * 1000 + cy * 77))
 
-    def leg(side, pts, k):
-        ax = X + side * R * 0.38
-        ay = Y - R * 0.2 + k * R * 0.15
-        ctrl = [(ax, ay)]
-        for (dx, dy) in pts:
-            j = 0.06 * (pose + 1)
-            ctrl.append((ax + side * (dx + rng.uniform(-j, j)) * R, ay + (dy + rng.uniform(-j, j)) * R))
-        curve = catmull(ctrl, 14)
-        n = len(curve)
-        # spessore: si assottiglia, con piccoli rigonfiamenti alle articolazioni
-        def wd(i):
-            t = i / (n - 1)
-            base = R * (0.17 * (1 - t) ** 0.9 + 0.022)
-            bump = sum(math.exp(-((t - jt) / 0.035) ** 2) for jt in (1 / 3, 2 / 3)) * R * 0.035
-            return base + bump
-        for i in range(n - 1):
-            tapered(ed, curve[i:i + 2], wd(i) + rw * 2, wd(i + 1) + rw * 2, rimc)
-        for i in range(n - 1):
-            tapered(sd, curve[i:i + 2], wd(i), wd(i + 1), bodyc)
+    def shape(draw, grow):
+        # zampe
+        for side in (1, -1):
+            for pts in EMBLEM_LEGS:
+                P = [(X + side * px * R, Y + py * R) for px, py in pts]
+                for i in range(len(P) - 1):
+                    # leggera curvatura di ogni tratto, verso l'esterno
+                    (x0, y0), (x1, y1) = P[i], P[i + 1]
+                    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+                    dx, dy = x1 - x0, y1 - y0
+                    k = 0.08 * side * (1 if i != 1 else -1)
+                    curve = bezier(P[i], (mx - dy * k, my + dx * k), P[i + 1], 10)
+                    tapered(draw, curve, EMBLEM_W[i] * R + grow, EMBLEM_W[i + 1] * R + grow * 0.7, bodyc if grow == 0 else rimc)
+        fill = bodyc if grow == 0 else rimc
+        g = grow / 2
+        # testa
+        hx, hy, ha, hb = head
+        draw.ellipse((hx - ha - g, hy - hb - g, hx + ha + g, hy + hb + g), fill=fill)
+        # torace
+        draw.ellipse((X - R * 0.48 - g, Y - R * 0.46 - g, X + R * 0.48 + g, Y + R * 0.42 + g), fill=fill)
+        # addome a pugnale con piccole tacche sui fianchi
+        top = Y + R * 0.18
+        poly = [(X - R * 0.34, top), (X - R * 0.4, top + R * 0.55), (X - R * 0.3, top + R * 0.75),
+                (X - R * 0.34, top + R * 1.05), (X - R * 0.12, top + R * 1.75), (X, top + R * 2.2),
+                (X + R * 0.12, top + R * 1.75), (X + R * 0.34, top + R * 1.05), (X + R * 0.3, top + R * 0.75),
+                (X + R * 0.4, top + R * 0.55), (X + R * 0.34, top)]
+        if g:
+            cxp = X
+            cyp = top + R * 0.9
+            poly = [(cxp + (px - cxp) * (1 + g / (R * 0.35)), cyp + (py - cyp) * (1 + g / (R * 1.3))) for px, py in poly]
+        draw.polygon(poly, fill=fill)
 
-    for side in (1, -1):
-        for k, pts in enumerate(LEGS):
-            leg(side, pts, k)
-    # addome (tondo) e cefalotorace
-    ab = (X, Y + R * 1.02, R * 0.92, R * 1.02)
-    ce = (X, Y, R * 0.62, R * 0.58)
-    for (x, y, a, b) in (ab, ce):
-        ed.ellipse((x - a - rw, y - b - rw, x + a + rw, y + b + rw), fill=rimc)
-    # peduncolo
-    sd.rectangle((X - R * 0.22, Y + R * 0.2, X + R * 0.22, Y + R * 0.4), fill=bodyc)
-    for (x, y, a, b) in (ab, ce):
-        sd.ellipse((x - a, y - b, x + a, y + b), fill=bodyc)
-    # composizione: bordino con un po' di bagliore, sagoma, poi luce morbida sul corpo
+    shape(ed, rw * 2)
+    shape(sd, 0)
     rr, ra = sc._prem(E, 0)
     sc.img += gblur(ra, 5 * SS) * C(*rim) * 0.22 * rim_gain
     sc.img = sc.img * (1 - ra) + rr * (0.85 + 0.15 * rim_gain)
     br, ba = sc._prem(S, 0)
     sc.img = sc.img * (1 - ba) + br
-    # sfumatura: luce dall'alto a sinistra sull'addome e sul cefalotorace (volume)
+    # volume: luce morbida dall'alto a sinistra su torace e addome
     lx, ly = light
     hl = np.zeros((sc.H, sc.W), np.float32)
-    for (x, y, a, b) in (ab, ce):
-        dx = (sc.X * sc.W - (x + lx * a * 0.45)) / (a * 0.8)
-        dy = (sc.Y * sc.H - (y + ly * b * 0.45)) / (b * 0.8)
+    for (x, y, a2, b2) in ((X, Y, R * 0.4, R * 0.4), (X, Y + R * 1.0, R * 0.3, R * 0.9), head):
+        dx = (sc.X * sc.W - (x + lx * a2 * 0.4)) / (a2 * 0.8)
+        dy = (sc.Y * sc.H - (y + ly * b2 * 0.4)) / (b2 * 0.8)
         hl += np.exp(-(dx * dx + dy * dy) * 1.6)
-    hl = hl * ba[..., 0]
-    sc.img += hl[..., None] * C(*rim) * 0.09
-    # riflesso speculare piccolo sull'addome
-    sp = sc.layer()
-    spd = ImageDraw.Draw(sp)
-    x, y, a, b = ab
-    spd.ellipse((x - a * 0.55, y - b * 0.7, x - a * 0.15, y - b * 0.45), fill=rim + (55,))
-    sc.add(sp, blur=R * 0.06)
+    sc.img += (hl * ba[..., 0])[..., None] * C(*rim) * 0.08
     if accessory:
-        ACCESSORIES[accessory](sc, X, Y, R, hat_col)
+        # gli accessori sono tarati su una testa di raggio ~0.58 R_acc centrata in Y_acc
+        ACCESSORIES[accessory](sc, head[0], head[1] + R * 0.1, R * 0.72, hat_col)
 
 
 def _shade_poly(sc, draw_fn, base, light_col, shadow_col, blur=0):
@@ -552,7 +557,7 @@ def _fur(sc, rects, circles, R):
 
 
 def elf_hat(sc, X, Y, R, col=None):
-    green = col or (22, 140, 78)
+    green = col or (36, 104, 222)
     L = sc.layer()
     d = ImageDraw.Draw(L)
     base_y = Y - R * 0.42
@@ -575,10 +580,10 @@ def elf_hat(sc, X, Y, R, col=None):
     G = sc.layer()
     gd = ImageDraw.Draw(G)
     r = R * 0.17
-    gd.ellipse((tip[0] - r, tip[1] - r * 0.6, tip[0] + r, tip[1] + r * 1.4), fill=(232, 182, 60, 255))
-    gd.ellipse((tip[0] - r * 0.45, tip[1] - r * 0.2, tip[0] - r * 0.05, tip[1] + r * 0.25), fill=(255, 240, 180, 255))
+    gd.ellipse((tip[0] - r, tip[1] - r * 0.6, tip[0] + r, tip[1] + r * 1.4), fill=(225, 232, 245, 255))
+    gd.ellipse((tip[0] - r * 0.45, tip[1] - r * 0.2, tip[0] - r * 0.05, tip[1] + r * 0.25), fill=(255, 255, 255, 255))
     _compose(sc, G)
-    sc.radial(tip[0] / sc.W, (tip[1] + r * 0.4) / sc.H, r * 2.2 / sc.unit, C(255, 200, 90), gain=0.25)
+    sc.radial(tip[0] / sc.W, (tip[1] + r * 0.4) / sc.H, r * 2.2 / sc.unit, C(200, 220, 255), gain=0.25)
 
 
 def scarf(sc, X, Y, R, col=None):
@@ -614,7 +619,7 @@ def scarf(sc, X, Y, R, col=None):
 
 def headphones(sc, X, Y, R, col=None):
     santa_hat(sc, X, Y, R, tilt=-1)
-    band = col or (215, 60, 150)
+    band = col or (36, 104, 222)
     L = sc.layer()
     d = ImageDraw.Draw(L)
     w = R * 0.16
@@ -661,3 +666,53 @@ def zone_stats(path, zones):
         z = lum[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]
         res.append((round(float(z.mean()), 3), round(float(z.std()), 3), round(float(np.percentile(z, 99)), 3)))
     return res
+
+
+# ------------------------------------------------------------------ occhi della maschera
+
+def _eye_shapes(cx, cy, s, side):
+    """bianco e cornice di un occhio (side=1 destro, -1 sinistro); s = larghezza occhio in px.
+    Forma dell'immagine di riferimento: angolo interno basso e appuntito, bianco a mandorla inclinato,
+    cornice nera spessa che in alto all'esterno finisce con una punta rivolta verso l'alto."""
+    def P(x, y):
+        return (cx + side * x * s, cy + y * s)
+    white = (cubic(P(0.0, 0.78), P(0.25, 0.3), P(0.62, 0.08), P(0.95, 0.1), 16)
+             + cubic(P(0.95, 0.1), P(1.02, 0.45), P(0.88, 0.86), P(0.55, 0.9), 16)
+             + cubic(P(0.55, 0.9), P(0.3, 0.93), P(0.1, 0.88), P(0.0, 0.78), 16))
+    frame = (cubic(P(-0.2, 0.86), P(0.1, 0.1), P(0.55, -0.16), P(0.86, -0.12), 16)
+             + cubic(P(0.86, -0.12), P(0.96, -0.25), P(0.98, -0.42), P(0.9, -0.62), 10)
+             + cubic(P(0.9, -0.62), P(1.22, -0.38), P(1.32, 0.05), P(1.25, 0.45), 14)
+             + cubic(P(1.25, 0.45), P(1.18, 1.0), P(0.8, 1.2), P(0.5, 1.14), 16)
+             + cubic(P(0.5, 1.14), P(0.15, 1.1), P(-0.1, 1.02), P(-0.2, 0.86), 16))
+    return white, frame
+
+
+def mask_eyes(sc, cx, cy, size, rim=(200, 215, 255), use_rim=True, frame=(8, 10, 20), glow=(170, 200, 255), tilt=0.0, gain=1.0):
+    """Occhi della maschera che spiano: cx,cy relativi, size = larghezza di un occhio in unità."""
+    s = sc.u(size)
+    X, Y = sc.P(cx, cy)
+    gap = s * 0.42
+    F, Wt, Rm = sc.layer(), sc.layer(), sc.layer()
+    fd, wd, rd = ImageDraw.Draw(F), ImageDraw.Draw(Wt), ImageDraw.Draw(Rm)
+    for side in (1, -1):
+        ex = X + side * gap
+        ey = Y + side * tilt * s
+        white, fr = _eye_shapes(ex, ey - s * 0.45, s, side)
+        # bordino chiaro attorno alla cornice: si legge anche sul buio
+        grown = [(x + (x - ex) * 0.0, y) for x, y in fr]
+        rd.polygon(grown, fill=rim + (255,))
+        fd.polygon(fr, fill=frame + (255,))
+        wd.polygon(white, fill=(248, 250, 255, 255))
+    rr, ra = sc._prem(Rm, 0)
+    # il bordino è la cornice allargata di ~1.5px (dilatazione con sfocatura + soglia)
+    ra2 = np.clip(gblur(ra, 1.2 * SS) * 3, 0, 1)
+    if use_rim:
+        sc.img += gblur(ra2, 6 * SS) * C(*rim) * 0.18 * gain
+        sc.img = sc.img * (1 - ra2 * 0.8) + ra2 * C(*rim) * 0.8
+    fr_, fa = sc._prem(F, 0)
+    sc.img = sc.img * (1 - fa) + fr_
+    wr, wa = sc._prem(Wt, 0)
+    sc.img += gblur(wa, 5 * SS) * C(*glow) * 0.35 * gain + gblur(wa, 16 * SS) * C(*glow) * 0.2 * gain
+    # leggera sfumatura nel bianco (più scuro in basso), come una lente
+    lens = (1 - 0.12 * smoothstep(-0.2, 1.0, (sc.Y * sc.H - (Y - s * 0.45)) / s))[..., None]
+    sc.img = sc.img * (1 - wa) + wr * lens

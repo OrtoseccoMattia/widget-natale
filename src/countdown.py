@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
 
-from common import C, SS, Scene, gblur, ice_web, smoothstep, snow, spider
+from common import mask_eyes, C, SS, Scene, gblur, ice_web, smoothstep, snow, spider
 
 PAPER = C(244, 237, 222)
 RED = (C(222, 34, 44), C(150, 14, 26))
@@ -140,6 +140,9 @@ def render(size):
     rng = np.random.default_rng(5)
     pg = gblur(rng.normal(0, 1, (sc.H, sc.W)).astype(np.float32), 0.6 * SS)
     sc.img *= (1 + pg / (pg.std() + 1e-6) * 0.025)[..., None]
+    # occhi della maschera nel pannello blu
+    ex, ey, es = {"small": (0.82, 0.5, 0.04), "medium": (0.68, 0.17, 0.045), "large": (0.9, 0.38, 0.035)}[size]
+    mask_eyes(sc, ex, ey, es, use_rim=False, glow=(200, 225, 255), gain=0.6)
     return sc
 
 

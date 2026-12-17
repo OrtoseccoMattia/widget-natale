@@ -5,16 +5,16 @@ import random
 import numpy as np
 from PIL import ImageDraw
 
-from common import C, SS, Scene, bokeh, catenary, gblur, ice_web, polyline, smoothstep, snow, spider
+from common import mask_eyes, C, SS, Scene, bokeh, catenary, gblur, ice_web, polyline, smoothstep, snow, spider
 
-EMERALD = (16, 200, 130)
-RED = (235, 60, 70)
-SLATE = (40, 48, 56)
+EMERALD = (60, 130, 240)  # accento blu della palette comune
+RED = (240, 45, 55)
+SLATE = (34, 50, 92)
 DARK = (9, 11, 14)
 
 
 def base(sc):
-    sc.vgrad([(0, C(12, 16, 19)), (0.5, C(9, 12, 15)), (1, C(11, 15, 17))])
+    sc.vgrad([(0, C(8, 15, 40)), (0.5, C(6, 12, 32)), (1, C(8, 15, 40))])
     n = sc.lowfreq_noise(2, seed=4)
     sc.img *= (1 + n * 0.05)[..., None]
 
@@ -75,13 +75,13 @@ def dish(sc, x, y, r, ang=-25, seed=2):
         t = k / 48 * math.tau
         ex, ey = math.cos(t) * R, math.sin(t) * R * 0.42
         pts.append((X + ex * math.cos(a) - ey * math.sin(a), Y + ex * math.sin(a) + ey * math.cos(a)))
-    d.polygon(pts, fill=(58, 66, 74, 255))
+    d.polygon(pts, fill=(44, 64, 110, 255))
     inner = [(X + (px - X) * 0.82, Y + (py - Y) * 0.82) for px, py in pts]
-    d.polygon(inner, fill=(30, 36, 42, 255))
+    d.polygon(inner, fill=(18, 30, 64, 255))
     # braccio dell'illuminatore
     fx, fy = X + math.cos(a - 1.2) * R * 0.9, Y + math.sin(a - 1.2) * R * 0.9
     d.line((X, Y, fx, fy), fill=SLATE + (255,), width=max(1, int(SS * 1.2)))
-    d.ellipse((fx - R * 0.07, fy - R * 0.07, fx + R * 0.07, fy + R * 0.07), fill=(70, 78, 86, 255))
+    d.ellipse((fx - R * 0.07, fy - R * 0.07, fx + R * 0.07, fy + R * 0.07), fill=(70, 92, 140, 255))
     sc.over(L)
     # neve sul bordo superiore
     S = sc.layer()
@@ -96,7 +96,7 @@ def cable(sc, p0, p1, sag, n_bulbs=10, seed=1, bulbs=True):
     L = sc.layer()
     d = ImageDraw.Draw(L)
     pts = catenary(sc.P(*p0), sc.P(*p1), sc.u(sag), 80)
-    polyline(d, pts, (30, 34, 40, 255), SS * 1.0)
+    polyline(d, pts, (22, 32, 60, 255), SS * 1.0)
     sc.over(L)
     if bulbs:
         B = sc.layer()
@@ -116,7 +116,7 @@ def far_city(sc, region, n=90, seed=5):
     pts = []
     for _ in range(n):
         x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
-        col = rng.choice([(255, 190, 110), (255, 210, 150), (120, 230, 180), (200, 220, 255)])
+        col = rng.choice([(240, 244, 255), (222, 34, 44), (70, 140, 245), (200, 220, 255)])
         pts.append((x, y, rng.uniform(0.004, 0.012), col, rng.randint(40, 110)))
     bokeh(sc, pts, blur=2.5)
 
@@ -134,9 +134,9 @@ def render(size):
         dish(sc, 0.9, 0.09, 0.05, ang=-30)
         cable(sc, (0.86, -0.02), (1.02, 0.3), 0.05, n_bulbs=6)
         ice_web(sc, 1.0, 0.1, 0.12, 120, 240, spokes=6, rings=5, seed=51, gain=0.7, crystals=0.3,
-                glow=(80, 220, 170), line=(215, 245, 235))
-        spider(sc, 0.925, 0.43, 0.028, accessory="elf", rim=(150, 240, 200), body=(8, 10, 12), thread_to=0.0,
-               thread_col=(200, 240, 225), rim_gain=0.9)
+                glow=(80, 150, 255), line=(220, 236, 255))
+        spider(sc, 0.925, 0.43, 0.028, accessory="elf", hat_col=(36, 104, 222), rim=(180, 210, 255), body=(6, 10, 24), thread_to=0.0,
+               thread_col=(220, 232, 255), rim_gain=0.9)
         snow(sc, 0.6, seed=61, near=False, region=(0.82, 0, 1, 1))
     elif size == "medium":
         sc.zones = [(0, 0.1, 1, 0.95)]
@@ -152,9 +152,9 @@ def render(size):
         dish(sc, 0.8, 0.055, 0.04, ang=-20)
         cable(sc, (0.875, 0.0), (0.968, 0.03), 0.03, n_bulbs=4, seed=5)
         ice_web(sc, 0.92, 0.1, 0.085, 0, 360, spokes=9, rings=5, seed=52, gain=0.75, crystals=0.3,
-                glow=(80, 220, 170), line=(215, 245, 235))
-        spider(sc, 0.958, 0.17, 0.022, accessory="elf", rim=(150, 240, 200), body=(8, 10, 12), thread_to=0.0,
-               thread_col=(200, 240, 225), rim_gain=0.9)
+                glow=(80, 150, 255), line=(220, 236, 255))
+        spider(sc, 0.958, 0.17, 0.022, accessory="elf", hat_col=(36, 104, 222), rim=(180, 210, 255), body=(6, 10, 24), thread_to=0.0,
+               thread_col=(220, 232, 255), rim_gain=0.9)
         snow(sc, 0.5, seed=62, near=False, region=(0, 0, 1, 0.12))
         snow(sc, 0.5, seed=63, near=False, region=(0.85, 0, 1, 1))
     else:
@@ -168,15 +168,18 @@ def render(size):
         mast(sc, 0.985, 0.36, -0.03, 0.01, seed=4)
         dish(sc, 0.955, 0.03, 0.022, ang=-35)
         ice_web(sc, 1.0, 0.0, 0.09, 90, 180, spokes=6, rings=5, seed=53, gain=0.75, crystals=0.3,
-                glow=(80, 220, 170), line=(215, 245, 235))
-        spider(sc, 0.965, 0.2, 0.016, accessory="elf", rim=(150, 240, 200), body=(8, 10, 12), thread_to=0.0,
-               thread_col=(200, 240, 225), rim_gain=0.9)
+                glow=(80, 150, 255), line=(220, 236, 255))
+        spider(sc, 0.965, 0.2, 0.016, accessory="elf", hat_col=(36, 104, 222), rim=(180, 210, 255), body=(6, 10, 24), thread_to=0.0,
+               thread_col=(220, 232, 255), rim_gain=0.9)
         cable(sc, (1.0, 0.4), (0.988, 0.92), 0.0, n_bulbs=14, seed=6)
         snow(sc, 0.5, seed=64, near=False, region=(0.9, 0, 1, 0.4))
         snow(sc, 0.5, seed=65, near=False, region=(0, 0, 1, 0.05))
     # protezione leggera: il centro resta scuro e uniforme
     sc.protect(prot, darken=0.9, mix=0.8, feather=0.05, blur=25, lmax=0.06)
     sc.vignette(0.25)
+    # occhi della maschera che spiano da un angolo
+    ex, ey, es = {"small": (0.92, 0.7, 0.022), "medium": (0.06, 0.915, 0.025), "large": (0.06, 0.965, 0.022)}[size]
+    mask_eyes(sc, ex, ey, es, rim=(150, 185, 255), glow=(120, 170, 255), gain=0.8)
     return sc
 
 
